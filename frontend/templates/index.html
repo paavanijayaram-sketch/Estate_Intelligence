@@ -3,936 +3,634 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Estate Intelligence | Real Estate Analytics</title>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
-
-    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <title>Estate Intelligence | Spark RDD Real Estate Workspace</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <script src="{{ url_for('static', filename='vendor/plotly.min.js') }}"></script>
 </head>
-
 <body>
-
-<div class="dashboard-container">
-
-    <!-- SIDEBAR -->
-    <aside class="sidebar">
-
+<div class="app-shell">
+    <!-- SLIM ICON-RAIL SIDEBAR (expandable) -->
+    <aside class="sidebar" id="sidebar">
         <div class="brand">
-            <div class="brand-icon">E</div>
-            <div>
-                <h2>ESTATE</h2>
-                <span>INTELLIGENCE</span>
+            <div class="brand-mark">✦</div>
+            <div class="brand-text">
+                <h1>Estate Intelligence</h1>
+                <span>Spark RDD Analytics</span>
             </div>
         </div>
 
-        <div class="nav-heading">WORKSPACE</div>
-
-        <nav class="navigation">
-            <a href="/" class="nav-link active">
-                <span>◈</span> Command Center
-            </a>
-
-            <a href="/property-explorer" class="nav-link">
-                <span>⌖</span> Market Explorer
-            </a>
-
-            <a href="#priceChart" class="nav-link">
-                <span>▥</span> Price Intelligence
-            </a>
-
-            <a href="/property-explorer" class="nav-link">
-                <span>⌂</span> Property Explorer
-            </a>
-
-            <a href="#clusterChart" class="nav-link">
-                <span>◎</span> Cluster Analysis
-            </a>
-
-            <a href="#" class="nav-link"
-               data-coming-soon="Live Market Pulse">
-                <span>ϟ</span> Live Market Pulse
-            </a>
+        <div class="nav-section-label">Workspace</div>
+        <nav class="nav-list">
+            <button class="nav-btn active" data-module="command-center" title="Command Center">
+                <span class="nav-icon">⌂</span>
+                <span class="nav-label">Command Center</span>
+            </button>
+            <button class="nav-btn" data-module="clustering-intelligence" title="Clustering Intelligence">
+                <span class="nav-icon">◔</span>
+                <span class="nav-label">Clustering ML</span>
+            </button>
+            <button class="nav-btn" data-module="live-market-pulse" title="Live Market Pulse">
+                <span class="nav-icon">⚡</span>
+                <span class="nav-label">Live Market Pulse</span>
+            </button>
+            <button class="nav-btn" data-module="market-explorer" title="Market Explorer">
+                <span class="nav-icon">⌖</span>
+                <span class="nav-label">Market Explorer</span>
+            </button>
+            <button class="nav-btn" data-module="performance-lab" title="Big Data Performance Lab">
+                <span class="nav-icon">◷</span>
+                <span class="nav-label">Big Data Lab</span>
+            </button>
+            <button class="nav-btn" data-module="data-reports" title="Data Management & Reports">
+                <span class="nav-icon">▤</span>
+                <span class="nav-label">Data & Reports</span>
+            </button>
         </nav>
 
-        <div class="nav-heading tools-heading">ANALYTICS TOOLS</div>
-
-        <nav class="navigation">
-            <a href="#" class="nav-link"
-               data-coming-soon="Performance Lab">
-                <span>◷</span> Performance Lab
-            </a>
-
-            <a href="/download-report"
-               class="nav-link"
-               id="downloadReportLink">
-                <span>▤</span> Reports
-            </a>
-        </nav>
-
-        <div class="sidebar-footer">
-            <div class="system-indicator"></div>
-            <span id="connectionStatus">Connecting...</span>
+        <div class="sidebar-footer" title="Spark Engine Status">
+            <span class="dot" id="sparkDot"></span>
+            <span class="sidebar-footer-text" id="sidebarSparkStatus">Initializing Spark...</span>
         </div>
-
     </aside>
 
-
-    <!-- MAIN CONTENT -->
-    <main class="main-content" id="command-center">
-
-        <!-- TOP BAR -->
+    <!-- MAIN WORKSPACE -->
+    <div class="main-area">
         <header class="topbar">
-
-            <div>
-                <p class="breadcrumb">WORKSPACE / OVERVIEW</p>
-                <h1>Command Center</h1>
+            <div class="topbar-left">
+                <button class="icon-btn" id="toggleSidebarBtn" title="Expand / Collapse Sidebar">☰</button>
+                <div class="page-title-group">
+                    <h2 id="topbarTitle">Estate Intelligence Workspace</h2>
+                    <small id="topbarSubtitle">Transforming Massive Property Data into Actionable Market Intelligence</small>
+                </div>
             </div>
-
             <div class="topbar-right">
-
-                <button id="refreshButton"
-                        class="status-badge"
-                        type="button"
-                        onclick="loadDashboard()">
-                    ↻ REFRESH DATA
-                </button>
-
-                <div class="status-badge">
-                    <span class="status-dot"></span>
-                    SYSTEM ONLINE
+                <div class="search-pill">
+                    <span>🔍</span>
+                    <input type="text" id="quickSearchInput" placeholder="Search city (e.g. Thane)...">
+                    <span class="kbd">⌘F</span>
                 </div>
-
-                <div class="profile">
-                    <div class="profile-avatar">EI</div>
-                    <div>
-                        <strong>Estate Analytics</strong>
-                        <small>Administrator</small>
-                    </div>
-                </div>
-
+                <span class="pill accent pill-lg" id="pipelineBadge">● Pipeline: Checking...</span>
+                <span class="pill pill-lg" id="sparkModeBadge">Spark Local</span>
+                <button class="icon-btn" id="refreshAllBtn" title="Refresh Active View">↻</button>
+                <button class="icon-btn" id="fullscreenBtn" title="Presentation Fullscreen">⛶</button>
+                <a class="btn-export-primary" href="/api/reports/download/excel">⬇ Export Data</a>
             </div>
-
         </header>
 
+        <main class="content-body">
+            <!-- BIG PROMINENT SPARK PROCESS ACTIVITY BAR -->
+            <div class="process-hero-bar running" id="processHeroBar">
+                <div class="process-hero-top">
+                    <div class="process-left">
+                        <div class="spark-spinner" id="processSpinner"></div>
+                        <div class="spark-pulse-ring" id="processPulse" style="display:none;"></div>
+                        <div>
+                            <div class="process-title" id="processTitle">Connecting to Apache Spark RDD Engine...</div>
+                            <div class="process-sub" id="processSub">Initializing SparkContext, loading dataset partitions, and preparing analytics</div>
+                        </div>
+                    </div>
+                    <div class="controls-row">
+                        <span class="pill accent pill-lg" id="processStatePill">CHECKING</span>
+                        <button class="btn secondary" onclick="refreshActiveModule()">↻ Refresh</button>
+                    </div>
+                </div>
+                <div class="process-progress-track">
+                    <div class="process-progress-fill" id="processProgressFill"></div>
+                </div>
+            </div>
 
-        <!-- WELCOME SECTION -->
-        <section class="welcome-section">
+            <div class="status-banner hidden" id="globalBanner">
+                <span id="globalBannerText">Loading...</span>
+                <button class="btn secondary" onclick="refreshActiveModule()">Check Status</button>
+            </div>
 
+            <!-- ==========================================
+                 MODULE 1: COMMAND CENTER
+                 ========================================== -->
+            <section class="module-view active" id="mod-command-center">
+                <!-- 3 HERO CARDS MATCHING REFERENCE -->
+                <div class="hero-3-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-label">Valid Properties Cleaned <span class="pill success" id="ccRetentionPill">--%</span></div>
+                        <div class="kpi-value" id="ccTotalProps">--</div>
+                        <div class="kpi-sub" id="ccOrigProps">Original raw records: --</div>
+                        <div id="ccMiniBarChart" class="mini-chart"></div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <div class="kpi-label">Average Property Price <span class="pill accent">INR</span></div>
+                        <div style="display:flex; align-items:baseline; gap:12px;">
+                            <div class="kpi-value" id="ccAvgPrice">--</div>
+                            <span style="font-size:13px; color:var(--text-muted);" id="ccAvgPpsfInline">--/sqft</span>
+                        </div>
+                        <div class="kpi-sub" id="ccMedianPrice">Median: -- • Cities: --</div>
+                        <div id="ccMiniSplineChart" class="mini-chart"></div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <div class="kpi-label">Cluster Segmentation Summary <span class="pill ml" id="ccClustersPill">K = 3</span></div>
+                        <div id="ccGaugeChart" style="width:100%; height:175px;"></div>
+                    </div>
+                </div>
+
+                <!-- LOWER WORKSPACE: INSIGHTS/CITIES GRID (LEFT) + SEGMENT PROGRESS (RIGHT) -->
+                <div class="grid-asymmetric">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Market Insights & Top Cities</h3>
+                                <small>Deterministic insights and city aggregates from Spark RDDs</small>
+                            </div>
+                            <button class="btn secondary" onclick="switchModule('market-explorer')">See More →</button>
+                        </div>
+                        <div class="cards-3-grid" id="ccInsightsCards">
+                            <div class="skeleton">Loading Spark RDD insights...</div>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Active Market Segments</h3>
+                                <small id="ccTimestamp">K-Means cluster distribution</small>
+                            </div>
+                            <button class="btn secondary" onclick="switchModule('clustering-intelligence')">Explore</button>
+                        </div>
+                        <div class="progress-stack" id="ccSegmentStack">
+                            <div class="skeleton">Loading segments...</div>
+                        </div>
+                        <div id="ccEngineDetails" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); font-size:12px; color:var(--text-muted)"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 MODULE 2: CLUSTERING INTELLIGENCE
+                 ========================================== -->
+            <section class="module-view" id="mod-clustering-intelligence">
+                <div class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <h3>RDD-Based K-Means Model Controls</h3>
+                            <small>Features: log(Price), log(Area), log(Price/Sqft), BHK, Bathrooms (Z-score normalized via Spark RDD)</small>
+                        </div>
+                        <div class="controls-row">
+                            <label for="clusterKSelect" style="font-size:12px; color:var(--text-muted)">Clusters (K):</label>
+                            <select id="clusterKSelect" style="width:95px">
+                                <option value="2">K = 2</option>
+                                <option value="3" selected>K = 3</option>
+                                <option value="4">K = 4</option>
+                                <option value="5">K = 5</option>
+                                <option value="6">K = 6</option>
+                                <option value="7">K = 7</option>
+                            </select>
+                            <button class="btn" id="retrainClusterBtn">Retrain K-Means</button>
+                            <button class="btn secondary" id="runElbowBtn">Compute Elbow Curve</button>
+                        </div>
+                    </div>
+                    <div class="kpi-grid" style="margin-bottom:0">
+                        <div class="kpi-card">
+                            <div class="kpi-label">Model Status</div>
+                            <div class="kpi-value" id="clStatus" style="font-size:18px">--</div>
+                            <div class="kpi-sub" id="clDuration">Training time: --</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">WSSSE (Cost)</div>
+                            <div class="kpi-value" id="clWssse" style="font-size:20px">--</div>
+                            <div class="kpi-sub">Within-Set Sum of Squared Errors</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">Silhouette Score</div>
+                            <div class="kpi-value" id="clSilhouette" style="font-size:20px">--</div>
+                            <div class="kpi-sub">Bounded 1,500-pt sample</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">Trained Records</div>
+                            <div class="kpi-value" id="clRecords" style="font-size:20px">--</div>
+                            <div class="kpi-sub">Spark MLlib k-means||</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="kpi-grid" id="clCardsGrid"></div>
+
+                <div class="grid-2">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Cluster Scatter Plot (Area vs Price)</h3>
+                                <small>Bounded 1,500-point sample + computed cluster centroids</small>
+                            </div>
+                        </div>
+                        <div id="clScatterChart" class="chart-box tall"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Elbow Method Analysis (WSSSE vs K)</h3>
+                                <small>Evaluates optimal K across cached normalized vector RDD</small>
+                            </div>
+                        </div>
+                        <div id="clElbowChart" class="chart-box tall"></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <h3>What-If Property Segment Analyzer</h3>
+                            <small>Uses trained K-Means centroids & stored normalization parameters (descriptive segmentation, not price forecasting)</small>
+                        </div>
+                        <span class="pill accent">INFERENCE</span>
+                    </div>
+                    <div class="form-grid">
+                        <div class="field"><label>City</label><input type="text" id="wiCity" value="thane" placeholder="e.g. thane, bangalore"></div>
+                        <div class="field"><label>Total Price (INR)</label><input type="number" id="wiPrice" value="9500000" min="100000"></div>
+                        <div class="field"><label>Area (Sqft)</label><input type="number" id="wiArea" value="1100" min="100"></div>
+                        <div class="field"><label>Bedrooms (BHK)</label><input type="number" id="wiBhk" value="2" min="1" max="15"></div>
+                        <div class="field"><label>Bathrooms</label><input type="number" id="wiBath" value="2" min="1" max="15"></div>
+                    </div>
+                    <button class="btn" id="wiPredictBtn">Classify Property Segment</button>
+                    <div id="wiResultBox" style="margin-top:14px; display:none;" class="insight-item"></div>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 MODULE 3: LIVE MARKET PULSE (STREAMING)
+                 ========================================== -->
+            <section class="module-view" id="mod-live-market-pulse">
+                <div class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <h3>Near-Real-Time Spark RDD Micro-Batch Pipeline</h3>
+                            <small id="stSourceLabel">Source: Historical Dataset Replay (Non-Live)</small>
+                        </div>
+                        <div class="controls-row">
+                            <select id="stSourceSelect" style="width:220px">
+                                <option value="historical_replay">Historical Dataset Replay</option>
+                                <option value="synthetic">Synthetic Event Generator (Labeled)</option>
+                            </select>
+                            <button class="btn success" id="stStartBtn">▶ Start</button>
+                            <button class="btn warning" id="stPauseBtn">⏸ Pause</button>
+                            <button class="btn secondary" id="stResumeBtn">⏯ Resume</button>
+                            <button class="btn danger" id="stStopBtn">■ Stop</button>
+                            <button class="btn secondary" id="stResetBtn">↺ Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls-row" style="margin-bottom:14px">
+                        <label for="stSpeedRange" style="font-size:12px; color:var(--text-muted)">Batch Speed (events/batch): <strong id="stSpeedVal">5</strong></label>
+                        <input type="range" id="stSpeedRange" min="1" max="40" value="5" style="width:200px">
+                        <span class="pill accent" id="stStatePill">STOPPED</span>
+                        <span class="pill" id="stQueuePill">Queue: 0 / 5000</span>
+                    </div>
+                    <div class="kpi-grid" style="margin-bottom:0">
+                        <div class="kpi-card">
+                            <div class="kpi-label">Events Received</div>
+                            <div class="kpi-value" id="stReceived">0</div>
+                            <div class="kpi-sub" id="stBatches">Micro-batches: 0</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">Events Processed</div>
+                            <div class="kpi-value" id="stProcessed" style="color:var(--success)">0</div>
+                            <div class="kpi-sub" id="stNewUnique">New unique synthetic: 0</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">Rejected / Duplicates</div>
+                            <div class="kpi-value" id="stRejectedDup" style="color:var(--warning)">0 / 0</div>
+                            <div class="kpi-sub">Schema validation & dedup</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-label">Latency / Throughput</div>
+                            <div class="kpi-value" id="stLatency" style="font-size:20px">0 ms</div>
+                            <div class="kpi-sub" id="stThroughput">0.0 events/sec</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Micro-Batch Throughput & Latency</h3>
+                                <small>Actual measured Spark RDD micro-batch execution metrics</small>
+                            </div>
+                        </div>
+                        <div id="stPerfChart" class="chart-box"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Manual Event Submission</h3>
+                                <small>Inject a single property event directly into the micro-batch queue</small>
+                            </div>
+                        </div>
+                        <div class="form-grid">
+                            <div class="field"><label>City</label><input type="text" id="manCity" value="bangalore"></div>
+                            <div class="field"><label>Price (INR)</label><input type="number" id="manPrice" value="12500000"></div>
+                            <div class="field"><label>Area (Sqft)</label><input type="number" id="manArea" value="1450"></div>
+                            <div class="field"><label>BHK</label><input type="number" id="manBhk" value="3"></div>
+                        </div>
+                        <button class="btn" id="manSubmitBtn">Submit Event to Spark Queue</button>
+                        <div id="stClusterMix" style="margin-top:16px; font-size:12px; color:var(--text-muted)"></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <h3>Recent Processed Events</h3>
+                            <small id="stLastTs">Latest timestamp: --</small>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Event ID</th>
+                                    <th>Source</th>
+                                    <th>City</th>
+                                    <th>Title</th>
+                                    <th>Price (INR)</th>
+                                    <th>Area (Sqft)</th>
+                                    <th>Cluster Segment</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stEventsBody">
+                                <tr><td colspan="7" class="skeleton">Start the micro-batch stream or submit a manual event to see live records.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 MODULE 4: MARKET EXPLORER
+                 ========================================== -->
+            <section class="module-view" id="mod-market-explorer">
+                <div class="grid-2">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>India Market Map (City-Level Aggregation)</h3>
+                                <small>Coordinates represent city centers, not individual property GPS</small>
+                            </div>
+                        </div>
+                        <div id="meMapChart" class="chart-box tall"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>City-Wise Average Price/Sqft (Top 15)</h3>
+                                <small>Computed via Spark RDD aggregateByKey()</small>
+                            </div>
+                        </div>
+                        <div id="meCityPpsfChart" class="chart-box tall"></div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="panel">
+                        <div class="panel-head"><div><h3>Price Distribution Histogram (Up to 95th Percentile)</h3></div></div>
+                        <div id="meHistChart" class="chart-box"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h3>BHK-Wise Average Price Comparison</h3></div></div>
+                        <div id="meBhkChart" class="chart-box"></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <h3>Property Explorer (Server-Side Spark RDD Pagination)</h3>
+                            <small>Click any property row for details & relative affordability analysis</small>
+                        </div>
+                        <span class="pill accent" id="meTotalFound">-- matches</span>
+                    </div>
+                    <div class="form-grid">
+                        <div class="field"><label>City / Location</label><input type="text" id="meFilterLoc" placeholder="e.g. thane, bangalore"></div>
+                        <div class="field"><label>Cluster Segment</label><select id="meFilterCluster"><option value="">All Segments</option></select></div>
+                        <div class="field">
+                            <label>Property Type</label>
+                            <select id="meFilterType">
+                                <option value="">All Types</option>
+                                <option value="Flat">Flat</option>
+                                <option value="House">House</option>
+                                <option value="Villa">Villa</option>
+                                <option value="Penthouse">Penthouse</option>
+                                <option value="Studio">Studio</option>
+                            </select>
+                        </div>
+                        <div class="field"><label>Min Price (INR)</label><input type="number" id="meFilterMin" placeholder="e.g. 3000000"></div>
+                        <div class="field"><label>Max Price (INR)</label><input type="number" id="meFilterMax" placeholder="e.g. 20000000"></div>
+                        <div class="field">
+                            <label>Sort By</label>
+                            <select id="meFilterSort">
+                                <option value="price_desc">Price: High to Low</option>
+                                <option value="price_asc">Price: Low to High</option>
+                                <option value="area_desc">Area: Largest First</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="controls-row" style="margin-bottom:14px">
+                        <button class="btn" id="meSearchBtn">Search Properties</button>
+                        <button class="btn secondary" id="meResetBtn">Reset Filters</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>City</th>
+                                    <th>Type</th>
+                                    <th>BHK</th>
+                                    <th>Area (Sqft)</th>
+                                    <th>Price/Sqft</th>
+                                    <th>Total Price</th>
+                                    <th>Segment</th>
+                                </tr>
+                            </thead>
+                            <tbody id="meTableBody">
+                                <tr><td colspan="8" class="skeleton">Loading properties...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-bar">
+                        <button class="btn secondary" id="mePrevBtn">← Previous</button>
+                        <span id="mePageInfo">Page 1 of 1</span>
+                        <button class="btn secondary" id="meNextBtn">Next →</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 MODULE 5: BIG DATA PERFORMANCE LAB
+                 ========================================== -->
+            <section class="module-view" id="mod-performance-lab">
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-label">Spark Version</div>
+                        <div class="kpi-value" id="labSparkVer" style="font-size:20px">--</div>
+                        <div class="kpi-sub" id="labExecMode">--</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Default Parallelism</div>
+                        <div class="kpi-value" id="labParallelism">--</div>
+                        <div class="kpi-sub" id="labPartitions">Active RDD partitions: --</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Batch Cleaning Time</div>
+                        <div class="kpi-value" id="labCleanTime">--</div>
+                        <div class="kpi-sub" id="labClusterTime">Clustering time: --</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Spark Web UI</div>
+                        <div class="kpi-value" style="font-size:16px"><a id="labUiLink" href="#" target="_blank" style="color:var(--accent)">Checking...</a></div>
+                        <div class="kpi-sub">Live DAG & Stage Monitor</div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <h3>Interactive Benchmark Runner (Python Sequential vs Spark RDD)</h3>
+                            <small>Uses identical filtering & aggregation workload on clearly labeled synthetic benchmark datasets</small>
+                        </div>
+                        <div class="controls-row">
+                            <select id="benchSizeSelect" style="width:160px">
+                                <option value="1000">1,000 records</option>
+                                <option value="10000" selected>10,000 records</option>
+                                <option value="50000">50,000 records</option>
+                                <option value="100000">100,000 records</option>
+                            </select>
+                            <select id="benchPartSelect" style="width:140px">
+                                <option value="2">2 Partitions</option>
+                                <option value="4">4 Partitions</option>
+                                <option value="8" selected>8 Partitions</option>
+                                <option value="16">16 Partitions</option>
+                            </select>
+                            <button class="btn" id="runBenchBtn">Run Benchmark</button>
+                        </div>
+                    </div>
+                    <div id="labBenchNote" class="insight-item" style="margin-bottom:14px; display:none;"></div>
+                    <div class="grid-2">
+                        <div id="labBenchChart" class="chart-box"></div>
+                        <div id="labPartChart" class="chart-box"></div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Actual Spark RDD Lineage (toDebugString)</h3>
+                                <small>Shows transformations, shuffles, and caching in the active DAG</small>
+                            </div>
+                        </div>
+                        <div class="code-block" id="labLineageBox">Loading RDD lineage...</div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Big Data Concepts in This Project</h3>
+                                <small>Mapped directly to backend implementation</small>
+                            </div>
+                        </div>
+                        <div class="insight-list" style="max-height:240px; overflow-y:auto;">
+                            <div class="insight-item">
+                                <div class="insight-cat">Lazy Evaluation & DAG</div>
+                                <p>Transformations (map, filter, repartition) build a lineage graph; execution triggers on actions (count, aggregate, collect).</p>
+                            </div>
+                            <div class="insight-item">
+                                <div class="insight-cat">Shuffle Operations</div>
+                                <p>reduceByKey, aggregateByKey, and sortBy redistribute data across partitions by key (visible as ShuffledRDD in lineage).</p>
+                            </div>
+                            <div class="insight-item">
+                                <div class="insight-cat">Caching & Persistence</div>
+                                <p>cleaned_properties and clustered_properties RDDs are cached in memory to avoid re-reading CSVs.</p>
+                            </div>
+                            <div class="insight-item">
+                                <div class="insight-cat">Broadcast Variables</div>
+                                <p>CSV headers, normalization parameters, and centroids are broadcast once to workers instead of shipping per task.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 MODULE 6: DATA MANAGEMENT & REPORTS
+                 ========================================== -->
+            <section class="module-view" id="mod-data-reports">
+                <div class="grid-2">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Dataset Upload & Processing</h3>
+                                <small id="dmSourceInfo">Active dataset: --</small>
+                            </div>
+                        </div>
+                        <div class="controls-row" style="margin-bottom:14px">
+                            <input type="file" id="dmFileInput" accept=".csv" style="max-width:300px">
+                            <button class="btn" id="dmUploadBtn">Upload & Process CSV</button>
+                        </div>
+                        <div class="controls-row">
+                            <button class="btn secondary" id="dmReprocessDefaultBtn">Reprocess Full Historical Dataset</button>
+                            <button class="btn secondary" id="dmReprocessSampleBtn">Load Quick Sample (2,500 rows)</button>
+                        </div>
+                        <div id="dmQualityMetrics" class="kpi-grid" style="margin-top:16px; margin-bottom:0"></div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3>Export Analytical Reports</h3>
+                                <small>Bounded exports & formatted multi-sheet Excel summary</small>
+                            </div>
+                        </div>
+                        <div class="controls-row" style="gap:10px;">
+                            <a class="btn" href="/api/reports/download/excel">⬇ Complete Excel Report (.xlsx)</a>
+                            <a class="btn secondary" href="/api/reports/download/cities">⬇ City Stats (.csv)</a>
+                            <a class="btn secondary" href="/api/reports/download/clusters">⬇ Cluster Summary (.csv)</a>
+                            <a class="btn secondary" href="/api/reports/download/insights">⬇ Market Insights (.csv)</a>
+                            <a class="btn secondary" href="/api/reports/download/benchmarks">⬇ Benchmarks (.csv)</a>
+                            <a class="btn secondary" href="/api/reports/download/cleaned">⬇ Cleaned Sample (.csv)</a>
+                            <a class="btn secondary" href="/api/reports/download/clustered">⬇ Clustered Sample (.csv)</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="panel">
+                        <div class="panel-head"><div><h3>Missing Value Profile (Raw Dataset)</h3></div></div>
+                        <div id="dmMissingChart" class="chart-box"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h3>Raw Dataset Preview (First 12 Rows)</h3></div></div>
+                        <div class="table-wrap" style="max-height:320px; overflow-y:auto;">
+                            <table id="dmPreviewTable"><thead></thead><tbody></tbody></table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- PROPERTY DETAIL & AFFORDABILITY MODAL -->
+<div class="modal-backdrop" id="propModal">
+    <div class="modal-card">
+        <div class="panel-head">
             <div>
-                <p class="section-label">
-                    REAL ESTATE ANALYTICS PLATFORM
-                </p>
-
-                <h2>
-                    Understand the market.
-                    <span>Discover opportunities.</span>
-                </h2>
-
-                <p class="welcome-description">
-                    Intelligent property analytics powered by Apache Spark,
-                    RDD processing and machine learning.
-                </p>
+                <h3 id="modalTitle">Property Details</h3>
+                <small id="modalCity">--</small>
             </div>
-
-            <div class="date-card">
-                <span>PLATFORM</span>
-                <strong>ESTATE INTELLIGENCE</strong>
-                <small>Big Data Analytics System</small>
-            </div>
-
-        </section>
-
-
-        <!-- METRIC CARDS -->
-        <section class="metrics-grid">
-
-            <div class="metric-card">
-                <div class="metric-top">
-                    <span class="metric-icon blue">⌂</span>
-                    <span class="metric-tag">DATASET</span>
-                </div>
-
-                <p>Total Properties</p>
-                <h2 id="totalProperties">Loading...</h2>
-                <small>Records available for analysis</small>
-            </div>
-
-
-            <div class="metric-card">
-                <div class="metric-top">
-                    <span class="metric-icon purple">₹</span>
-                    <span class="metric-tag">MARKET</span>
-                </div>
-
-                <p>Average Property Price</p>
-                <h2 id="averagePrice">Loading...</h2>
-                <small>Average listed property value</small>
-            </div>
-
-
-            <div class="metric-card">
-                <div class="metric-top">
-                    <span class="metric-icon green">⌖</span>
-                    <span class="metric-tag">LOCATION</span>
-                </div>
-
-                <p>Cities Covered</p>
-                <h2 id="totalCities">Loading...</h2>
-                <small>Unique locations in the dataset</small>
-            </div>
-
-
-            <div class="metric-card">
-                <div class="metric-top">
-                    <span class="metric-icon orange">◎</span>
-                    <span class="metric-tag">MACHINE LEARNING</span>
-                </div>
-
-                <p>Property Clusters</p>
-                <h2 id="totalClusters">Loading...</h2>
-                <small>K-Means segmentation groups</small>
-            </div>
-
-        </section>
-
-
-        <!-- CHART SECTION -->
-        <section class="charts-grid">
-
-            <div class="panel large-panel">
-
-                <div class="panel-header">
-                    <div>
-                        <p class="section-label">PRICE INTELLIGENCE</p>
-                        <h3>Average Price by Cluster</h3>
-                    </div>
-
-                    <span class="panel-badge">SPARK K-MEANS</span>
-                </div>
-
-                <div id="priceChart" class="chart-container">
-                    Loading price analysis...
-                </div>
-
-            </div>
-
-
-            <div class="panel">
-
-                <div class="panel-header">
-                    <div>
-                        <p class="section-label">LOCATION ANALYSIS</p>
-                        <h3>Top 10 Locations</h3>
-                    </div>
-                </div>
-
-                <div id="cityChart" class="chart-container">
-                    Loading city analysis...
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- LOWER SECTION -->
-        <section class="bottom-grid">
-
-            <div class="panel">
-
-                <div class="panel-header">
-                    <div>
-                        <p class="section-label">MACHINE LEARNING</p>
-                        <h3>Property Segmentation</h3>
-                    </div>
-                </div>
-
-                <div id="clusterChart" class="chart-container">
-                    Loading cluster analysis...
-                </div>
-
-            </div>
-
-
-            <div class="panel activity-panel">
-
-                <div class="panel-header">
-                    <div>
-                        <p class="section-label">PROCESSING STATUS</p>
-                        <h3>Big Data Engine</h3>
-                    </div>
-                </div>
-
-                <div class="engine-item">
-                    <div class="engine-icon">⚡</div>
-                    <div>
-                        <strong>Apache Spark</strong>
-                        <small>Local Spark processing</small>
-                    </div>
-                    <span class="engine-status">READY</span>
-                </div>
-
-                <div class="engine-item">
-                    <div class="engine-icon">▤</div>
-                    <div>
-                        <strong>RDD Engine</strong>
-                        <small>Resilient Distributed Datasets</small>
-                    </div>
-                    <span class="engine-status">READY</span>
-                </div>
-
-                <div class="engine-item">
-                    <div class="engine-icon">◎</div>
-                    <div>
-                        <strong>K-Means</strong>
-                        <small>Property clustering algorithm</small>
-                    </div>
-                    <span class="engine-status">READY</span>
-                </div>
-
-                <div class="engine-note" id="engineMessage">
-                    Connecting to processed property dataset.
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- FOOTER -->
-        <footer class="dashboard-footer">
-            <span>ESTATE INTELLIGENCE © 2026</span>
-            <span>Powered by Apache Spark & Flask</span>
-        </footer>
-
-    </main>
-
+            <button class="icon-btn" onclick="closePropModal()">✕</button>
+        </div>
+        <div id="modalBody" style="font-size:13px;"></div>
+    </div>
 </div>
 
-
-<!-- NOTIFICATION -->
-<div id="navToast" role="status" aria-live="polite"
-     style="display:none; position:fixed; right:24px; bottom:24px; z-index:9999;
-            background:#17243b; color:#e2e8f0; border:1px solid #38bdf8;
-            padding:14px 18px; border-radius:10px; box-shadow:0 8px 30px #0008;">
-</div>
-
-
-<!-- JAVASCRIPT -->
-<script>
-
-// ==========================================
-// CHART CONFIGURATION
-// ==========================================
-
-const chartLayout = {
-
-    paper_bgcolor: "rgba(0,0,0,0)",
-    plot_bgcolor: "rgba(0,0,0,0)",
-
-    font: {
-        color: "#cbd5e1",
-        family: "Arial"
-    },
-
-    margin: {
-        l: 60,
-        r: 25,
-        t: 25,
-        b: 65
-    },
-
-    xaxis: {
-        gridcolor: "rgba(255,255,255,0.06)"
-    },
-
-    yaxis: {
-        gridcolor: "rgba(255,255,255,0.06)"
-    },
-
-    autosize: true
-};
-
-
-const chartConfig = {
-    responsive: true,
-    displayModeBar: false
-};
-
-
-// ==========================================
-// HELPER FUNCTIONS
-// ==========================================
-
-function formatNumber(value) {
-
-    return Number(value).toLocaleString("en-IN");
-
-}
-
-
-function formatPrice(value) {
-
-    value = Number(value);
-
-    if (value >= 10000000) {
-        return "₹" + (value / 10000000).toFixed(2) + " Cr";
-    }
-
-    if (value >= 100000) {
-        return "₹" + (value / 100000).toFixed(2) + " L";
-    }
-
-    return "₹" + value.toLocaleString("en-IN");
-
-}
-
-
-function showChartError(elementId, message) {
-
-    const element = document.getElementById(elementId);
-
-    element.innerHTML = "";
-
-    const errorBox = document.createElement("div");
-
-    errorBox.style.padding = "30px";
-    errorBox.style.color = "#f87171";
-    errorBox.style.textAlign = "center";
-
-    errorBox.textContent = message;
-
-    element.appendChild(errorBox);
-
-}
-
-
-// ==========================================
-// DASHBOARD METRICS
-// ==========================================
-
-async function loadMetrics() {
-
-    const response = await fetch("/api/dashboard");
-
-    if (!response.ok) {
-        throw new Error("Dashboard API failed");
-    }
-
-    const data = await response.json();
-
-    if (!data.success) {
-        throw new Error(data.error || "Dashboard data unavailable");
-    }
-
-    document.getElementById("totalProperties").textContent =
-        formatNumber(data.total_properties);
-
-    document.getElementById("averagePrice").textContent =
-        formatPrice(data.average_price);
-
-    document.getElementById("totalCities").textContent =
-        formatNumber(data.total_cities);
-
-    document.getElementById("totalClusters").textContent =
-        data.total_clusters;
-
-}
-
-
-// ==========================================
-// PRICE CHART
-// ==========================================
-
-async function loadPriceChart() {
-
-    const chartElement = document.getElementById("priceChart");
-
-    try {
-
-        const response = await fetch("/api/cluster-analysis");
-
-        if (!response.ok) {
-            throw new Error("Cluster price data unavailable");
-        }
-
-        const result = await response.json();
-
-        if (!result.success) {
-            throw new Error(result.error || "Cluster data unavailable");
-        }
-
-        const clusters = result.clusters;
-
-        if (!Array.isArray(clusters) || clusters.length === 0) {
-            throw new Error("No cluster data found");
-        }
-
-        chartElement.innerHTML = "";
-
-        await Plotly.newPlot(
-
-            chartElement,
-
-            [{
-                x: clusters.map(item => item.cluster),
-
-                y: clusters.map(item => Number(item.average_price)),
-
-                type: "bar",
-
-                marker: {
-                    color: ["#38bdf8", "#818cf8", "#a78bfa"]
-                },
-
-                hovertemplate:
-                    "%{x}<br>Average Price: ₹%{y:,.0f}<extra></extra>"
-            }],
-
-            {
-                ...chartLayout,
-
-                yaxis: {
-                    ...chartLayout.yaxis,
-                    title: "Average property price (₹)",
-                    tickformat: "~s"
-                }
-            },
-
-            chartConfig
-
-        );
-
-    } catch (error) {
-
-        console.error("Price chart error:", error);
-
-        showChartError(
-            "priceChart",
-            "Unable to load price analysis: " + error.message
-        );
-
-        throw error;
-
-    }
-
-}
-
-
-// ==========================================
-// CITY CHART
-// ==========================================
-
-async function loadCityChart() {
-
-    const chartElement = document.getElementById("cityChart");
-
-    try {
-
-        const response = await fetch("/api/city-analysis");
-
-        if (!response.ok) {
-            throw new Error("City analysis unavailable");
-        }
-
-        const result = await response.json();
-
-        if (!result.success) {
-            throw new Error(result.error || "City data unavailable");
-        }
-
-        const cities = result.cities;
-
-        if (!Array.isArray(cities) || cities.length === 0) {
-            throw new Error("No city data found");
-        }
-
-        const topCities = cities.slice(0, 10);
-
-        chartElement.innerHTML = "";
-
-        await Plotly.newPlot(
-
-            chartElement,
-
-            [{
-                x: topCities.map(item => item.city),
-
-                y: topCities.map(item => Number(item.properties)),
-
-                type: "bar",
-
-                marker: {
-                    color: "#38bdf8"
-                },
-
-                hovertemplate:
-                    "%{x}<br>Properties: %{y:,}<extra></extra>"
-            }],
-
-            {
-                ...chartLayout,
-
-                margin: {
-                    l: 45,
-                    r: 15,
-                    t: 20,
-                    b: 100
-                },
-
-                xaxis: {
-                    ...chartLayout.xaxis,
-                    tickangle: -45
-                },
-
-                yaxis: {
-                    ...chartLayout.yaxis,
-                    title: "Property count"
-                }
-            },
-
-            chartConfig
-
-        );
-
-    } catch (error) {
-
-        console.error("City chart error:", error);
-
-        showChartError(
-            "cityChart",
-            "Unable to load city analysis: " + error.message
-        );
-
-        throw error;
-
-    }
-
-}
-
-
-// ==========================================
-// CLUSTER DISTRIBUTION CHART
-// ==========================================
-
-async function loadClusterChart() {
-
-    const chartElement = document.getElementById("clusterChart");
-
-    try {
-
-        const response = await fetch("/api/cluster-analysis");
-
-        if (!response.ok) {
-            throw new Error("Cluster analysis unavailable");
-        }
-
-        const result = await response.json();
-
-        if (!result.success) {
-            throw new Error(result.error || "Cluster data unavailable");
-        }
-
-        const clusters = result.clusters;
-
-        if (!Array.isArray(clusters) || clusters.length === 0) {
-            throw new Error("No cluster data found");
-        }
-
-        chartElement.innerHTML = "";
-
-        await Plotly.newPlot(
-
-            chartElement,
-
-            [{
-                labels: clusters.map(item => item.cluster),
-
-                values: clusters.map(item => Number(item.properties)),
-
-                type: "pie",
-
-                hole: 0.55,
-
-                textinfo: "label+percent",
-
-                hovertemplate:
-                    "%{label}<br>Properties: %{value:,}<extra></extra>"
-            }],
-
-            {
-                ...chartLayout,
-
-                showlegend: true,
-
-                legend: {
-                    orientation: "h",
-                    x: 0,
-                    y: -0.12
-                }
-            },
-
-            chartConfig
-
-        );
-
-    } catch (error) {
-
-        console.error("Cluster chart error:", error);
-
-        showChartError(
-            "clusterChart",
-            "Unable to load cluster analysis: " + error.message
-        );
-
-        throw error;
-
-    }
-
-}
-
-
-// ==========================================
-// LOAD COMPLETE DASHBOARD
-// ==========================================
-
-async function loadDashboard() {
-
-    const button = document.getElementById("refreshButton");
-
-    const status = document.getElementById("connectionStatus");
-
-    const message = document.getElementById("engineMessage");
-
-    button.disabled = true;
-
-    button.textContent = "LOADING...";
-
-    status.textContent = "Connecting...";
-
-    message.textContent = "Loading dashboard analytics...";
-
-    try {
-
-        if (typeof Plotly === "undefined") {
-            throw new Error("Plotly library could not be loaded");
-        }
-
-        await Promise.all([
-
-            loadMetrics(),
-
-            loadPriceChart(),
-
-            loadCityChart(),
-
-            loadClusterChart()
-
-        ]);
-
-        status.textContent = "Analytics Engine Connected";
-
-        message.textContent =
-            "Dashboard connected successfully to the processed Spark dataset.";
-
-    } catch (error) {
-
-        console.error("Dashboard error:", error);
-
-        status.textContent = "Connection Error";
-
-        message.textContent =
-            "Unable to load data: " + error.message;
-
-    } finally {
-
-        button.disabled = false;
-
-        button.textContent = "↻ REFRESH DATA";
-
-    }
-
-}
-
-
-// ==========================================
-// SIDEBAR NOTIFICATIONS
-// ==========================================
-
-function showNavToast(message) {
-
-    const toast = document.getElementById("navToast");
-
-    toast.textContent = message;
-
-    toast.style.display = "block";
-
-    clearTimeout(window.navToastTimer);
-
-    window.navToastTimer = setTimeout(() => {
-
-        toast.style.display = "none";
-
-    }, 3000);
-
-}
-
-
-// ==========================================
-// COMING SOON FEATURES
-// ==========================================
-
-document.querySelectorAll(".nav-link[data-coming-soon]").forEach(link => {
-
-    link.addEventListener("click", event => {
-
-        event.preventDefault();
-
-        showNavToast(
-            link.dataset.comingSoon + " is not implemented yet."
-        );
-
-    });
-
-});
-
-
-// ==========================================
-// CHART NAVIGATION
-// ==========================================
-
-document.querySelectorAll('.nav-link[href^="#"]').forEach(link => {
-
-    if (link.dataset.comingSoon) return;
-
-    link.addEventListener("click", event => {
-
-        const target = document.getElementById(
-            link.getAttribute("href").slice(1)
-        );
-
-        if (target) {
-
-            event.preventDefault();
-
-            target.scrollIntoView({
-
-                behavior: "smooth",
-
-                block: "center"
-
-            });
-
-        }
-
-    });
-
-});
-
-
-// ==========================================
-// COMPLETE EXCEL REPORT DOWNLOAD
-// ==========================================
-
-document.getElementById("downloadReportLink").addEventListener(
-    "click",
-
-    async function(event) {
-
-        event.preventDefault();
-
-        const reportButton = this;
-
-        reportButton.style.pointerEvents = "none";
-
-        showNavToast("Generating complete Excel report...");
-
-        try {
-
-            // Call Flask Excel report route
-            const response = await fetch("/download-report");
-
-            // Check server response
-            if (!response.ok) {
-
-                let errorMessage = "Unable to generate Excel report.";
-
-                try {
-
-                    const errorData = await response.json();
-
-                    errorMessage = errorData.error || errorMessage;
-
-                } catch (e) {
-                    // Keep default error message
-                }
-
-                throw new Error(errorMessage);
-
-            }
-
-            // Read downloaded Excel file
-            const blob = await response.blob();
-
-            if (blob.size === 0) {
-                throw new Error("The generated report is empty.");
-            }
-
-            // Create temporary download URL
-            const downloadURL = window.URL.createObjectURL(blob);
-
-            // Create download link
-            const downloadLink = document.createElement("a");
-
-            downloadLink.href = downloadURL;
-
-            downloadLink.download =
-                "Estate_Intelligence_Complete_Report.xlsx";
-
-            document.body.appendChild(downloadLink);
-
-            downloadLink.click();
-
-            downloadLink.remove();
-
-            // Release temporary URL
-            setTimeout(() => {
-
-                window.URL.revokeObjectURL(downloadURL);
-
-            }, 2000);
-
-            showNavToast("Complete Excel report downloaded successfully!");
-
-        } catch (error) {
-
-            console.error("Excel report download error:", error);
-
-            showNavToast("Report error: " + error.message);
-
-        } finally {
-
-            reportButton.style.pointerEvents = "auto";
-
-        }
-
-    }
-
-);
-
-
-// ==========================================
-// START DASHBOARD
-// ==========================================
-
-document.addEventListener("DOMContentLoaded", function () {
-
-    loadDashboard();
-
-});
-
-</script>
-
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

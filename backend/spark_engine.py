@@ -1,93 +1,185 @@
-import pandas as pd
+"""
+Estate Intelligence - Singleton Apache Spark RDD Engine
+Manages a single SparkSession / SparkContext per application process,
+tracks cached RDDs, exposes Spark Web UI, lineage, and partition metadata.
+"""
+import atexit
+import os
+import sys
+import threading
+import time
+from typing import Any, Dict, List, Optional
+
+from pyspark import SparkConf
 from pyspark.sql import SparkSession
 
-print("\n======================================")
-print("       ESTATE INTELLIGENCE")
-print("       SPARK RDD ENGINE")
-print("======================================")
+import config
 
-# 1. Start Spark
-spark = (
-    SparkSession.builder
-    .master("local[*]")
-    .appName("EstateIntelligence")
-    .config("spark.ui.showConsoleProgress", "false")
-    .getOrCreate()
-)
 
-sc = spark.sparkContext
-sc.setLogLevel("ERROR")
+class SparkEngine:
+    """Thread-safe singleton wrapper around SparkSession & SparkContext."""
 
-print("\nSpark Version:", spark.version)
+    _instance: Optional["SparkEngine"] = None
+    _lock = threading.Lock()
 
-# 2. Load cleaned dataset
-df = pd.read_csv("data/processed/cleaned_properties.csv")
+    def __new__(cls) -> "SparkEngine":
+        if cls._instance is None:
+            with cls._lock:
+                if cls._instance is None:
+                    cls._instance = super().__new__(cls)
+                    cls._instance._initialized = False
+        return cls._instance
 
-print("\nTotal records loaded:", len(df))
+    def __init__(self) -> None:
+        if self._initialized:
+            return
+        self._init_lock = threading.Lock()
+        self._spark: Optional[SparkSession] = None
+        self._cached_rdds: Dict[str, Any] = {}
+        self._started_at: Optional[float] = None
+        self._initialized = True
+        atexit.register(self.stop)
 
-# 3. Convert records into Spark RDD
-records = df.to_dict(orient="records")
+    def start(self) -> SparkSession:
+        """Start or return the active SparkSession."""
+        with self._init_lock:
+            if self._spark is not None:
+                try:
+                    # Verify context is still alive
+                    _ = self._spark.sparkContext.defaultParallelism
+                    return self._spark
+                except Exception:
+                    self._spark = None
 
-property_rdd = sc.parallelize(records, 8)
+            if "JAVA_HOME" in os.environ:
+                os.environ["JAVA_HOME"] = os.environ["JAVA_HOME"]
 
-property_rdd.cache()
+            os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
+            os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
 
-print("\n========== RDD INFORMATION ==========")
+            conf = (
+                SparkConf()
+                .setAppName(config.SPARK_APP_NAME)
+                .setMaster(config.SPARK_MASTER)
+                .set("spark.driver.memory", config.SPARK_DRIVER_MEMORY)
+                .set("spark.ui.enabled", "true")
+                .set("spark.ui.port", str(config.SPARK_UI_PORT))
+                .set("spark.ui.showConsoleProgress", "false")
+                .set("spark.serializer", "org.apache.spark.serializer.KryoSerializer")
+                .set("spark.sql.shuffle.partitions", str(config.SPARK_DEFAULT_PARTITIONS))
+                .set("spark.python.worker.reuse", "true")
+            )
 
-print("Total RDD records:", property_rdd.count())
+            self._spark = SparkSession.builder.config(conf=conf).getOrCreate()
+            self._spark.sparkContext.setLogLevel("ERROR")
+            self._started_at = time.time()
+            return self._spark
 
-print("Number of partitions:", property_rdd.getNumPartitions())
+    @property
+    def spark(self) -> SparkSession:
+        return self.start()
 
-# 4. Location-wise property count
-location_counts = (
-    property_rdd
-    .map(lambda row: (row["location"], 1))
-    .reduceByKey(lambda a, b: a + b)
-    .sortBy(lambda x: x[1], ascending=False)
-)
+    @property
+    def sc(self):
+        return self.start().sparkContext
 
-print("\n========== TOP 15 LOCATIONS ==========")
+    def register_cached_rdd(self, name: str, rdd: Any) -> Any:
+        """Unpersist any previous RDD under `name` and cache the new one."""
+        with self._init_lock:
+            old = self._cached_rdds.get(name)
+            if old is not None and old is not rdd:
+                try:
+                    old.unpersist(blocking=False)
+                except Exception:
+                    pass
+            rdd.cache()
+            self._cached_rdds[name] = rdd
+            return rdd
 
-for location, count in location_counts.take(15):
-    print(location, ":", count)
+    def unpersist_rdd(self, name: str) -> None:
+        with self._init_lock:
+            old = self._cached_rdds.pop(name, None)
+            if old is not None:
+                try:
+                    old.unpersist(blocking=False)
+                except Exception:
+                    pass
 
-# 5. Average property price by location
-location_prices = (
-    property_rdd
-    .map(
-        lambda row: (
-            row["location"],
-            (float(row["Total_Price_Rupees"]), 1)
+    def get_cached_rdd(self, name: str) -> Optional[Any]:
+        return self._cached_rdds.get(name)
+
+    def get_lineage(self, name: str) -> Optional[str]:
+        """Return actual RDD lineage via toDebugString()."""
+        rdd = self._cached_rdds.get(name)
+        if rdd is None:
+            return None
+        try:
+            raw = rdd.toDebugString()
+            return raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+        except Exception as exc:
+            return f"Lineage unavailable: {exc}"
+
+    def get_status(self) -> Dict[str, Any]:
+        """Return actual Spark runtime status and execution metadata."""
+        spark = self.start()
+        sc = spark.sparkContext
+
+        ui_url = None
+        try:
+            ui_url = sc.uiWebUrl
+        except Exception:
+            ui_url = None
+
+        cached_info: List[Dict[str, Any]] = []
+        for name, rdd in list(self._cached_rdds.items()):
+            try:
+                parts = rdd.getNumPartitions()
+                is_cached = rdd.is_cached
+            except Exception:
+                parts = 0
+                is_cached = False
+            cached_info.append({
+                "name": name,
+                "partitions": parts,
+                "is_cached": is_cached,
+            })
+
+        master_str = sc.master
+        is_local = master_str.startswith("local")
+        execution_mode = (
+            f"Local Parallel Mode ({master_str}) — Single-JVM multi-core execution"
+            if is_local
+            else f"Cluster Mode ({master_str})"
         )
-    )
-    .reduceByKey(
-        lambda a, b: (a[0] + b[0], a[1] + b[1])
-    )
-    .mapValues(lambda x: x[0] / x[1])
-    .sortBy(lambda x: x[1], ascending=False)
-)
 
-print("\n========== TOP 10 EXPENSIVE LOCATIONS ==========")
+        return {
+            "active": True,
+            "app_name": sc.appName,
+            "app_id": sc.applicationId,
+            "spark_version": spark.version,
+            "master": master_str,
+            "execution_mode": execution_mode,
+            "is_local_mode": is_local,
+            "default_parallelism": sc.defaultParallelism,
+            "spark_ui_url": ui_url,
+            "uptime_seconds": round(time.time() - self._started_at, 1) if self._started_at else 0.0,
+            "cached_rdds": cached_info,
+        }
 
-for location, average in location_prices.take(10):
-    print(location, ":", round(average, 2))
+    def stop(self) -> None:
+        with self._init_lock:
+            for name in list(self._cached_rdds.keys()):
+                try:
+                    self._cached_rdds[name].unpersist(blocking=False)
+                except Exception:
+                    pass
+            self._cached_rdds.clear()
+            if self._spark is not None:
+                try:
+                    self._spark.stop()
+                except Exception:
+                    pass
+                self._spark = None
 
-# 6. Price statistics
-prices = property_rdd.map(
-    lambda row: float(row["Total_Price_Rupees"])
-)
 
-print("\n========== PRICE STATISTICS ==========")
-
-print("Minimum price:", round(prices.min(), 2))
-print("Maximum price:", round(prices.max(), 2))
-print("Average price:", round(prices.mean(), 2))
-
-# 7. Show completion
-print("\n======================================")
-print("       SPARK PROCESSING COMPLETE")
-print("======================================")
-
-property_rdd.unpersist()
-
-spark.stop()
+spark_engine = SparkEngine()

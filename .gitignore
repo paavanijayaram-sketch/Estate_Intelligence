@@ -1,5 +1,16 @@
 venv/
 .venv/
 __pycache__/
-.env
 *.pyc
+*.pyo
+*.pyd
+.env
+*.log
+*.db
+*.sqlite
+*.sqlite3
+data/uploads/
+reports/*.csv
+reports/*.xlsx
+output/*.json
+.pytest_cache/

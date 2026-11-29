@@ -1,0 +1,244 @@
+# ESTATE INTELLIGENCE — COMPLETE PROJECT TECHNICAL REPORT
+
+> **Purpose of This Document:** This is a comprehensive, self-contained technical specification and reference report for **Estate Intelligence**. It is designed so that any engineer, evaluator, or Large Language Model (LLM) reading this file has complete knowledge of the project's architecture, dataset, Big Data Technology (BDT) concepts, codebase structure, algorithms, APIs, UI modules, verified test results, and setup/execution instructions.
+
+---
+
+## 1. PROJECT IDENTITY & ACADEMIC CONTEXT
+
+- **Application Name:** ESTATE INTELLIGENCE
+- **Official Academic Title:** Spark RDD-Based Clustering Analysis System for Real Estate
+- **Tagline:** *Transforming Massive Property Data into Actionable Market Intelligence.*
+- **Category:** Engineering Big Data Technology (BDT) Mini-Project (designed for academic evaluation, viva, and hackathon demonstration).
+- **Core Objective:** Demonstrate genuine distributed data processing and machine learning using **Apache Spark Resilient Distributed Datasets (RDDs)** and **Spark MLlib K-Means** on real-world Indian real estate listings, paired with near-real-time micro-batch streaming, performance benchmarking, and a modern interactive web dashboard.
+
+---
+
+## 2. DATASET SPECIFICATION & CLEANING RESULTS
+
+### 2.1 Primary Raw Dataset
+- **File Path:** `data/house_price_india.csv` (tracked via Git LFS: `*.csv filter=lfs diff=lfs merge=lfs -text`)
+- **File Size:** ~102 MB
+- **Raw Record Count:** **187,531** property listings (`187,532` lines including CSV header)
+- **Geographic Coverage:** **81** Indian cities (e.g., `new-delhi`, `bangalore`, `kolkata`, `gurgaon`, `ahmedabad`, `hyderabad`, `chennai`, `jaipur`, `greater-noida`, `faridabad`, `thane`, `pune`, `vadodara`)
+- **Original 21 Columns:**
+  `Index`, `Title`, `Description`, `Amount(in rupees)`, `Price (in rupees)`, `location`, `Carpet Area`, `Status`, `Floor`, `Transaction`, `Furnishing`, `facing`, `overlooking`, `Society`, `Bathroom`, `Balcony`, `Car Parking`, `Ownership`, `Super Area`, `Dimensions`, `Plot Area`
+
+### 2.2 Raw Data Challenges
+- **Mixed Indian Price Units:** `Amount(in rupees)` contains strings like `"42 Lac "`, `"1.40 Cr "`, `"Call for Price"`, or missing values.
+- **Mixed Area Units:** `Carpet Area` and `Super Area` contain `"500 sqft"`, `"120 sqyrd"`, `"100 sqm"`, or are missing (`Carpet Area` missing in 80,673 rows; `Super Area` missing in 107,685 rows).
+- **Completely Empty Columns:** `Dimensions` and `Plot Area` are 100% missing (187,531 missing).
+- **Duplicate Property Listings:** The `Index` column is unique per row, masking 115,462 duplicate property listings.
+- **Missingness:** `Price (in rupees)` (rate/sqft) missing in 17,665 rows; `Bathroom` missing in 828 rows; `Furnishing` missing in 2,897 rows; `Transaction` missing in 83 rows.
+
+### 2.3 Spark RDD Cleaning & Deduplication Outcomes (Actual Observed Run)
+Using `backend/preprocessing.py` (`run_rdd_cleaning_pipeline`):
+- **Original Raw Records:** `187,531`
+- **Invalid Records Removed:** `9,686` (missing location or invalid/non-positive price)
+- **Duplicate Records Removed (via `reduceByKey`):** `115,462` (deduplicated on `(city, title.lower(), total_price_rupees, area_sqft, bathrooms)`)
+- **Cleaned Unique Valid Records Retained:** **`62,383`** (`33.27%` retention)
+- **Spark Cleaning Duration:** `7.277 seconds` across `8` partitions
+- **Derived/Standardized Fields:**
+  - `total_price_rupees`: Standardized INR (`Cr` × 10,000,000; `Lac/Lakh` × 100,000)
+  - `area_sqft`: Standardized square feet (`sqyrd` × 9.0, `sqm` × 10.7639, `acre` × 43,560, `ground` × 2,400, `marla` × 272.25); estimated from `total_price / price_per_sqft` when both area fields are missing.
+  - `price_per_sqft`: Parsed from `Price (in rupees)` or computed as `total_price_rupees / area_sqft`.
+  - `bhk`: Extracted via regex `(\d+)\s*BHK` from `Title` (or `1` for Studio).
+  - `property_type`: Extracted from `Title` (`Flat`: 60,950; `Plot`: 560; `Villa`: 474; `Studio`: 280; `House`: 112; `Penthouse`: 6; `Other`: 1).
+  - Missing numerical values are preserved as `None` (never silently converted to `0`).
+
+### 2.4 Sample Dataset
+- `data/sample/sample_properties.csv` (generated deterministically by `generate_sample_dataset()` in `backend/data_ingestion.py`) for fast smoke tests and `pytest` verification.
+
+---
+
+## 3. TECHNOLOGY STACK & RUNTIME ENVIRONMENT
+
+- **Python:** `3.11.18` (virtual environment `.venv` using `/usr/bin/python3.11`)
+- **Java Runtime:** OpenJDK `21` (`/usr/lib/jvm/java-21-openjdk-amd64`)
+- **Big Data Engine:** `pyspark==3.5.3` (`py4j==0.10.9.7`), configured in **Local Parallel Mode** (`local[*]`, KryoSerializer, 2 GB driver memory, Spark Web UI enabled on port `4040`)
+- **Machine Learning:** `pyspark.mllib.clustering.KMeans` (`k-means||` initialization) + `pyspark.mllib.linalg.Vectors`
+- **Numerical & Data Support:** `numpy==2.4.6`, `pandas==3.1.1` (supporting only)
+- **Web Framework:** `flask==3.1.3` (modular Blueprints, `TEMPLATES_AUTO_RELOAD=True`, `use_reloader=False` to enforce a single `SparkContext`)
+- **Persistence & Reports:** `sqlite3` (`output/estate_intelligence.db`), `openpyxl==3.1.5`
+- **Frontend:** HTML5, CSS3, Vanilla JavaScript, local `plotly.min.js` (`v2.35.2` stored in `frontend/static/vendor/plotly.min.js` for 100% offline operation)
+- **Testing:** `pytest==9.2.0`
+
+---
+
+## 4. COMPLETE SYSTEM ARCHITECTURE
+
+```
+Historical Dataset (house_price_india.csv) / Uploaded CSV / Incoming Events
+        │
+        ▼
+[1. Data Ingestion & Validation]   sc.textFile() + mapPartitions(csv.reader) + broadcast(header)
+        │
+        ▼
+[2. Storage Adapter]               Local Filesystem (pathlib) + Optional HDFS CLI Detection
+        │
+        ▼
+[3. Spark RDD Cleaning Engine]     map() standardization, filter() valid, reduceByKey() dedup,
+        │                          repartition(8), cache()
+        ▼
+[4. Feature Extraction & Norm]     99.5th percentile cap, log1p(), distributed RDD aggregate()
+        │                          for Z-score mean/std, broadcast(means, stds)
+        ▼
+[5. Spark MLlib K-Means]           KMeans.train(k-means||, seed=42), aggregateByKey() cluster stats,
+        │                          price-ordered dynamic labels, WSSSE, sampled Silhouette
+        ├──► [6. Distributed Market Analytics]  aggregateByKey() city/type/BHK stats, deterministic insights
+        ├──► [7. Near-Real-Time Micro-Batch]    queue.Queue(5000) -> sc.parallelize(batch) -> reduceByKey()
+        └──► [8. SQLite Metadata Store]         kv_store, benchmark_runs, stream_events_log
+        │
+        ▼
+[9. Modular Flask REST APIs (/api/*)] ──► [10. Light SaaS 6-Module Dashboard (Plotly.js)]
+```
+
+---
+
+## 5. BIG DATA TECHNOLOGY (BDT) CONCEPTS & CODE MAPPING
+
+| BDT Concept | Exact Code Location | How It Works in Estate Intelligence |
+| :--- | :--- | :--- |
+| **Singleton SparkContext / SparkSession** | `backend/spark_engine.py` (`SparkEngine.start`) | Ensures exactly one SparkContext per Flask process; sets `PYSPARK_PYTHON` and `PYSPARK_DRIVER_PYTHON` to `sys.executable`; exposes Spark Web UI (`http://localhost:4040`). |
+| **RDD Creation (`textFile`)** | `backend/data_ingestion.py` (`ingest_csv_to_rdd`) | Reads `house_price_india.csv` directly into partitioned Spark RDDs without loading into Pandas first. |
+| **Partition-Level Parsing (`mapPartitions`)** | `backend/data_ingestion.py` (`_parse_csv_partition`) | Instantiates `csv.reader` once per partition (not per row) to parse quoted multi-line/comma CSV fields in parallel. |
+| **Broadcast Variables (`sc.broadcast`)** | `backend/data_ingestion.py`, `backend/preprocessing.py`, `backend/clustering.py` | Broadcasts CSV headers, column lists, feature fill-means, Z-score `means`/`stds`, and cluster centroids once to workers. |
+| **Transformations (`map`, `filter`)** | `backend/preprocessing.py` (`run_rdd_cleaning_pipeline`) | Lazy transformations standardize prices/areas and separate valid vs. invalid records. |
+| **Shuffle Operations (`reduceByKey`, `aggregateByKey`, `sortBy`)** | `backend/preprocessing.py`, `backend/analytics.py`, `backend/clustering.py` | `reduceByKey` performs distributed deduplication and count sums; `aggregateByKey` computes city-wise and cluster-wise multi-metric aggregations; `sortBy` orders results. |
+| **Distributed Aggregation (`aggregate`)** | `backend/preprocessing.py`, `backend/clustering.py`, `backend/analytics.py` | Single-pass parallel `seqOp`/`combOp` computes missing-value profiles, feature means/variances, and global KPIs. |
+| **Repartitioning & Caching (`repartition`, `cache`, `unpersist`)** | `backend/spark_engine.py` (`register_cached_rdd`) | Caches `cleaned_properties`, `normalized_features`, `kmeans_vectors`, and `clustered_properties` RDDs; unpersists old RDDs on dataset reload or retrain. |
+| **Lazy Evaluation & Lineage (`toDebugString`)** | `backend/spark_engine.py` (`get_lineage`) | Transformations build a DAG; actions (`count`, `aggregate`, `take`, `first`) trigger execution. Actual RDD lineage is displayed in the Big Data Lab UI. |
+| **Bounded Actions (`take`, `sample`, `zipWithIndex`)** | `backend/analytics.py` (`search_properties`), `backend/clustering.py` | Never calls `collect()` on the full 187k dataset for UI tables or scatter plots; uses `zipWithIndex()` + slice filter for server-side pagination and `sample()`/`take()` for bounded charts. |
+| **RDD-Based K-Means (`MLlib`)** | `backend/clustering.py` (`ClusteringService.train`) | Trains `KMeans.train(..., initializationMode="k-means||", seed=42)` on Z-score normalized `Vectors.dense` RDDs. |
+| **Near-Real-Time Micro-Batching** | `backend/streaming.py` (`MicroBatchStreamer._process_microbatch`) | Drains bounded `queue.Queue(maxsize=5000)` into `sc.parallelize(batch)`, validates/deduplicates, classifies via centroids, and aggregates via `reduceByKey`. |
+| **Performance Benchmarking** | `backend/benchmarking.py` (`run_benchmark`) | Measures identical filtering/aggregation workloads across Python Sequential vs. Spark RDD Uncached vs. Spark RDD Cached (1k–100k records, 2–16 partitions). |
+
+---
+
+## 6. MACHINE LEARNING: K-MEANS CLUSTERING DETAILS
+
+- **Features Used (5 dimensions):**
+  1. `log1p(capped_total_price_rupees)` (capped at 99.5th percentile to prevent extreme outliers from collapsing clusters)
+  2. `log1p(area_sqft)`
+  3. `log1p(price_per_sqft)`
+  4. `bhk`
+  5. `bathrooms`
+- **Missing Feature Handling:** Distributed RDD `aggregate()` computes training-set means for non-null `area_sqft`, `price_per_sqft`, `bhk`, and `bathrooms`; these are used only inside the feature vector (never modifying raw records).
+- **Normalization:** Z-score standardization `(x - mean) / std` using distributed RDD means and standard deviations (constant features with `std <= 1e-8` safely use `std = 1.0`). Parameters are persisted to SQLite (`kmeans_model_meta`) so What-If predictions and streaming events use the exact same transformation.
+- **Price-Ordered Dynamic Cluster Labeling:**
+  Clusters are sorted in ascending order of their actual average `total_price_rupees` (computed via `aggregateByKey`), never assuming Cluster ID `0` is Affordable:
+  - `K = 2`: `["Affordable", "Premium"]`
+  - `K = 3` *(Default)*: `["Affordable", "Mid-Range", "Premium"]`
+  - `K = 4`: `["Budget", "Mid-Range", "Upper Mid-Range", "Premium"]`
+  - `K = 5..7`: Scaled tier labels (`Budget`, `Economy`, `Mid-Range`, `Upper Mid-Range`, `Premium`, `Luxury`).
+- **Actual Observed K=3 Results on Full Dataset (`62,383` records, `9.19s` training):**
+  - **WSSSE:** `141,663.65`
+  - **Silhouette Score (1,500-pt bounded sample):** `0.307`
+  - **Affordable:** `27,200` properties (`43.6%`), Avg Price `₹42.47 Lac`
+  - **Mid-Range:** `25,927` properties (`41.6%`), Avg Price `₹87.59 Lac`
+  - **Premium:** `9,256` properties (`14.8%`), Avg Price `₹3.33 Cr`
+
+---
+
+## 7. REPOSITORY & FILE STRUCTURE
+
+```
+Estate_Intelligence/
+├── app.py                              # Flask app factory, auto-reload, single SparkContext entry
+├── config.py                           # Cross-platform pathlib paths, Spark/ML/Stream constants
+├── requirements.txt                    # Python dependencies (PySpark 3.5.3, Flask, NumPy, etc.)
+├── README.md                           # Project overview & quickstart
+├── .gitignore                          # Excludes .venv, __pycache__, *.db, uploads, reports
+├── .gitattributes                      # Git LFS tracking for *.csv
+├── backend/
+│   ├── __init__.py
+│   ├── spark_engine.py                 # Singleton SparkEngine, cache registry, toDebugString()
+│   ├── storage.py                      # SQLite metadata store + optional HDFS CLI detection
+│   ├── data_ingestion.py               # sc.textFile() + mapPartitions CSV parser, validator, sampler
+│   ├── preprocessing.py                # Spark RDD cleaning, Indian unit parsing, reduceByKey dedup
+│   ├── clustering.py                   # MLlib K-Means training, Elbow, Silhouette, What-If inference
+│   ├── analytics.py                    # City/type/BHK aggregations, insights, pagination, affordability
+│   ├── streaming.py                    # Near-real-time Spark RDD micro-batch worker & queue
+│   ├── benchmarking.py                 # Python vs Spark Uncached/Cached benchmark runner
+│   ├── reports.py                      # Bounded OpenPyXL Excel & CSV report generator
+│   ├── pipeline.py                     # Thread-safe background pipeline coordinator
+│   └── routes/
+│       ├── __init__.py
+│       └── api_routes.py               # All /api/* REST endpoints
+├── frontend/
+│   ├── templates/index.html            # Single-page 6-module Light SaaS Workspace
+│   └── static/
+│       ├── css/dashboard.css           # Light SaaS design system (#F8F9FC, #FFFFFF, #7C5CFC)
+│       ├── js/app.js                   # Module controller, Plotly charts, polling, modals
+│       └── vendor/plotly.min.js        # Local Plotly.js v2.35.2 (offline-safe)
+├── data/
+│   ├── house_price_india.csv           # Authentic 187,531-row raw dataset (Git LFS)
+│   └── sample/sample_properties.csv    # Deterministic sample dataset
+├── docs/
+│   ├── COMPLETE_PROJECT_REPORT.md      # This comprehensive technical report
+│   ├── BDT_CONCEPTS_AND_ARCHITECTURE.md
+│   └── VIVA_AND_DEMO_GUIDE.md
+└── tests/
+    └── test_pipeline.py                # 7 automated pytest tests
+```
+
+---
+
+## 8. FLASK REST API ENDPOINTS
+
+- **Health & Command Center:** `GET /api/health`, `GET /api/dashboard`
+- **Clustering Intelligence:** `GET /api/clusters`, `POST /api/clusters/train`, `POST /api/clusters/elbow`, `POST /api/clusters/predict`
+- **Live Market Pulse (Streaming):** `GET /api/stream/status`, `POST /api/stream/start`, `POST /api/stream/pause`, `POST /api/stream/resume`, `POST /api/stream/stop`, `POST /api/stream/reset`, `POST /api/stream/speed`, `POST /api/stream/submit`
+- **Market Explorer:** `GET /api/market/overview`, `GET /api/market/properties`, `POST /api/market/affordability`
+- **Big Data Performance Lab:** `GET /api/lab/status`, `POST /api/lab/run-benchmark`
+- **Data Management & Reports:** `GET /api/data/summary`, `POST /api/data/upload`, `POST /api/data/reprocess`, `GET /api/reports/download/<report_type>` (`excel`, `cities`, `clusters`, `insights`, `benchmarks`, `cleaned`, `clustered`)
+
+---
+
+## 9. UI/UX DESIGN & 6 DASHBOARD MODULES
+
+Designed in a **Crisp Light SaaS Workspace** aesthetic (`#F8F9FC` canvas, `#FFFFFF` cards, `#E5E7EB` borders, `#7C5CFC` purple, `#2DD4BF` mint-teal, `#FBBF24` amber) with an expandable icon-rail sidebar, quick city search (`⌘F`), prominent **Spark Process Activity Bar** (animated spinner & progress bar during jobs), and purple gradient **`Export Data`** button:
+
+1. **Command Center:** 3 hero cards (Valid Properties mini-bar chart, Average Price spline chart, Segmented Arc Cluster Gauge) + 3-column Market Insights & Top Cities grid + Active Market Segments progress bars.
+2. **Clustering Intelligence:** Dynamic `K` (`2..7`) retraining, WSSSE & Silhouette KPIs, Area-vs-Price scatter plot with centroids, Elbow curve, and What-If Property Segment Analyzer.
+3. **Live Market Pulse:** Source selector (Historical Replay vs. Labeled Synthetic), Start/Pause/Resume/Stop/Reset, batch speed slider, manual event submission, throughput/latency chart, and live event feed.
+4. **Market Explorer:** City-level India `scattergeo` map, City Price/Sqft bar chart, Price Histogram, BHK comparison, and server-side Spark RDD paginated property table with click-to-inspect **Relative Affordability Modal**.
+5. **Big Data Performance Lab:** Spark runtime metadata, Spark Web UI link, live `toDebugString()` RDD lineage viewer, and interactive Python vs. Spark Uncached/Cached benchmark runner.
+6. **Data Management & Reports:** CSV upload & validation, raw dataset preview, missing-value profile, cleaning quality report, and Excel/CSV downloads.
+
+---
+
+## 10. HOW TO INSTALL, RUN, AND TEST
+
+### Prerequisites
+- Python **3.11**
+- Java **17 or 21** (`JAVA_HOME` auto-detected on Linux)
+- Git LFS (for `data/house_price_india.csv`)
+
+### Setup & Startup
+```bash
+# 1. Create and activate Python 3.11 virtual environment
+python3.11 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
+
+# 2. Install dependencies
+pip install --upgrade pip
+pip install -r requirements.txt
+
+# 3. Run automated test suite (7/7 tests pass in ~41s)
+python -m pytest -v tests/test_pipeline.py
+
+# 4. Start the Estate Intelligence application
+python app.py
+```
+- **Dashboard URL:** `http://127.0.0.1:5000`
+- **Spark Web UI:** `http://localhost:4040`
+
+---
+
+## 11. HONEST SCOPE & KNOWN LIMITATIONS
+
+1. **Local Parallel Mode:** Spark runs in `local[*]` multi-core single-JVM mode on a laptop rather than a multi-node physical cluster.
+2. **Storage & Queueing:** Uses local filesystem + SQLite + a thread-safe `queue.Queue(maxsize=5000)` for micro-batching; Hadoop HDFS CLI is optionally detected, and Apache Kafka is omitted to keep setup portable.
+3. **City-Level Map:** `house_price_india.csv` provides city names (`location`), not property-level GPS coordinates; the Market Explorer map plots city-center aggregates.
+4. **Descriptive ML:** K-Means segments properties by current listing attributes and does not predict future real estate prices or provide financial advice.

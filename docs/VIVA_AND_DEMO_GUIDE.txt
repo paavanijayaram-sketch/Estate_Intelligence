@@ -1,0 +1,40 @@
+# Viva Preparation & 5-Minute Hackathon Demonstration Script
+
+## Part A: 5-Minute Hackathon Demonstration Script
+
+1. **[0:00 – 0:45] Introduction & Command Center**
+   - Open `http://127.0.0.1:5000`. Point out the top bar showing `Pipeline: READY` and `Spark Local Parallel (8 cores)`.
+   - Highlight the 4 KPIs (Total Valid Properties from 187,531 raw records, Average Price, Avg Price/Sqft, Active K-Means Clusters) and the **Automated Market Insights** panel.
+2. **[0:45 – 2:00] Clustering Intelligence & What-If Analyzer**
+   - Switch to **Clustering Intelligence**. Show the **Cluster Scatter Plot** with white diamond centroids and price-ordered segments (`Affordable`, `Mid-Range`, `Premium`).
+   - Click **Compute Elbow Curve** (or show the Elbow chart) to explain how `K=3` is justified via WSSSE.
+   - Change `K` to `4` and click **Retrain K-Means** to prove live Spark MLlib execution (then set back to `3`).
+   - Run the **What-If Property Segment Analyzer** (e.g., Thane, ₹95 Lac, 1100 sqft, 2 BHK) to show live centroid classification and comparable affordability.
+3. **[2:00 – 3:00] Live Market Pulse (Micro-Batch Streaming)**
+   - Switch to **Live Market Pulse**. Select `Synthetic Event Generator (Labeled)` and click **▶ Start**.
+   - Adjust the batch speed slider, watch **Events Processed**, **Duplicates/Rejected**, and the **Throughput/Latency** Plotly chart update in real time.
+   - Submit a manual event and click **■ Stop**.
+4. **[3:00 – 4:00] Market Explorer**
+   - Switch to **Market Explorer**. Show the **India Market Map** (noting city-level coordinates), price histogram, and filter the **Paginated Property Table** by city (`bangalore`) and click a row to show the **Relative Affordability Modal**.
+5. **[4:00 – 5:00] Big Data Performance Lab & Reports**
+   - Switch to **Big Data Lab**. Show the live **Spark Web UI** link, **RDD Lineage (`toDebugString`)**, and run a **10,000 or 50,000-record Benchmark** comparing Python Sequential vs. Spark Uncached vs. Spark Cached.
+   - Briefly open **Data & Reports** to show the Cleaning Quality Report and download the multi-sheet **Excel Report**.
+
+---
+
+## Part B: Likely Viva Questions & Answers
+
+**Q1: Why did you use Spark RDDs instead of only Pandas or Spark DataFrames?**  
+**A:** Pandas runs single-threaded in memory on one machine. Spark RDDs demonstrate core Big Data fundamentals—partitioning, lazy evaluation, DAG lineage (`toDebugString`), shuffle operations (`reduceByKey`, `aggregateByKey`), and distributed MLlib K-Means—while still running in `local[*]` parallel mode on a laptop.
+
+**Q2: What is the difference between a Transformation and an Action in your project?**  
+**A:** Transformations like `map()`, `filter()`, `repartition()`, and `reduceByKey()` are lazy—they only build the DAG. Actions like `count()`, `aggregate()`, `take()`, and `collect()` trigger actual Spark job execution across partitions.
+
+**Q3: Why is Spark sometimes slower than sequential Python for 1,000 records in the Performance Lab?**  
+**A:** For very small datasets, JVM task scheduling, Python worker IPC serialization, and shuffle coordination cost more than the computation itself. Spark's advantage appears as dataset size grows and when RDDs are cached in memory for repeated operations.
+
+**Q4: How do you ensure `Cluster 0` isn't hardcoded as "Affordable"?**  
+**A:** After `KMeans.train()`, we compute the actual average `total_price_rupees` per cluster via `aggregateByKey()`, sort clusters in ascending order of average price, and then assign labels (`Affordable`, `Mid-Range`, `Premium`, etc.) dynamically.
+
+**Q5: How do you avoid crashing the browser or driver with 187,000+ rows?**  
+**A:** We never `collect()` the full dataset for UI charts. Scatter plots use a bounded 1,500-point sample, the Property Explorer uses server-side Spark RDD pagination (`zipWithIndex` + slice filter), and Excel exports cap the sample sheet at 5,000 rows.

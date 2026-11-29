@@ -1,0 +1,31 @@
+# Big Data Technology Concepts & Architecture Reference
+
+## 1. Mapping BDT Concepts to Actual Code
+
+| BDT Concept | Implementation File & Function | Observable Demonstration |
+| :--- | :--- | :--- |
+| **SparkContext / Singleton** | `backend/spark_engine.py` (`SparkEngine.start`) | Topbar & Performance Lab show single Spark version, App ID, and Web UI link (`:4040`). |
+| **RDD Creation (`textFile`)** | `backend/data_ingestion.py` (`ingest_csv_to_rdd`) | Reads `house_price_india.csv` directly into partitioned RDDs without Pandas. |
+| **Transformations (`map`, `filter`, `mapPartitions`)** | `backend/preprocessing.py` (`run_rdd_cleaning_pipeline`) | Parallel CSV parsing, Indian price/area standardization, and invalid record filtering. |
+| **Shuffle Operations (`reduceByKey`, `aggregateByKey`, `sortBy`)** | `backend/preprocessing.py`, `backend/analytics.py` | Deduplication, city-wise aggregations, and server-side sorted pagination. |
+| **Actions (`count`, `take`, `first`, `aggregate`, `collect`)** | `backend/analytics.py`, `backend/clustering.py` | Triggers lazy DAG execution; `collect()` is used only on bounded summaries. |
+| **Lazy Evaluation & Lineage** | `backend/spark_engine.py` (`get_lineage`) | `toDebugString()` displayed live in Performance Lab (`ShuffledRDD`, `PythonRDD`). |
+| **Caching / Persistence** | `backend/spark_engine.py` (`register_cached_rdd`) | `cleaned_properties` and `clustered_properties` cached; unpersisted on reload. |
+| **Broadcast Variables** | `backend/data_ingestion.py`, `backend/clustering.py` | CSV headers, normalization means/stds, and centroids broadcast once to workers. |
+| **RDD-Based K-Means** | `backend/clustering.py` (`ClusteringService.train`) | `pyspark.mllib.clustering.KMeans` (`k-means||`) on Z-score normalized vector RDDs. |
+| **Near-Real-Time Micro-Batch** | `backend/streaming.py` (`MicroBatchStreamer._process_microbatch`) | Bounded queue drained into `sc.parallelize(batch)` micro-batches with live latency/throughput. |
+| **Benchmarking** | `backend/benchmarking.py` (`run_benchmark`) | Compares single-threaded Python vs. Spark Uncached vs. Spark Cached across sizes/partitions. |
+
+## 2. How the Five Vs of Big Data Relate to Estate Intelligence
+
+1. **Volume:** Processes 187,531 raw real estate records (~102 MB CSV) across distributed RDD partitions without loading the full dataset into the browser.
+2. **Velocity:** Demonstrates near-real-time micro-batch ingestion via a bounded queue (`5,000` capacity) and Spark RDD micro-batch workers.
+3. **Variety:** Handles semi-structured Indian text formats (`"42 Lac"`, `"1.40 Cr"`, `"500 sqft"`, `"120 sqyrd"`), missing fields, and BHK/property-type extraction from listing titles.
+4. **Veracity:** Filters invalid prices, removes duplicate listings via `reduceByKey`, tracks missing-value percentages, and never silently converts missing values to zero.
+5. **Value:** Converts raw listings into price-ordered market segments (`Affordable`, `Mid-Range`, `Premium`), city-level affordability comparisons, and deterministic market insights.
+
+## 3. Data Cleaning & Normalization Details
+
+- **Price Standardization:** `parse_indian_price()` converts `Cr` (`* 1e7`), `Lac/Lakh` (`* 1e5`), and plain numeric strings into INR. Records missing location or with invalid/non-positive prices are filtered out.
+- **Area Standardization:** `parse_area_sqft()` normalizes `sqft`, `sqyrd` (`* 9`), `sqm` (`* 10.7639`), `acre`, `ground`, and `marla` into square feet.
+- **Feature Normalization:** Before K-Means, `total_price_rupees` is capped at the 99.5th percentile (to prevent extreme luxury outliers from collapsing clusters), log-transformed (`log1p`), and Z-score standardized using distributed RDD `mean` and `stdev`. These exact parameters are saved in `kmeans_model_meta.json` and SQLite so What-If inputs and streaming events use the identical transformation.

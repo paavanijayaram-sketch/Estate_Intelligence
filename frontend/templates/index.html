@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estate Intelligence | Real Estate Analytics</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+
+<body>
+
+<div class="dashboard-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">E</div>
+            <div>
+                <h2>ESTATE</h2>
+                <span>INTELLIGENCE</span>
+            </div>
+        </div>
+
+        <div class="nav-heading">WORKSPACE</div>
+
+        <nav class="navigation">
+            <a href="/" class="nav-link active">
+                <span>◈</span> Command Center
+            </a>
+
+            <a href="/property-explorer" class="nav-link">
+                <span>⌖</span> Market Explorer
+            </a>
+
+            <a href="#priceChart" class="nav-link">
+                <span>▥</span> Price Intelligence
+            </a>
+
+            <a href="/property-explorer" class="nav-link">
+                <span>⌂</span> Property Explorer
+            </a>
+
+            <a href="#clusterChart" class="nav-link">
+                <span>◎</span> Cluster Analysis
+            </a>
+
+            <a href="#" class="nav-link"
+               data-coming-soon="Live Market Pulse">
+                <span>ϟ</span> Live Market Pulse
+            </a>
+        </nav>
+
+        <div class="nav-heading tools-heading">ANALYTICS TOOLS</div>
+
+        <nav class="navigation">
+            <a href="#" class="nav-link"
+               data-coming-soon="Performance Lab">
+                <span>◷</span> Performance Lab
+            </a>
+
+            <a href="/download-report"
+               class="nav-link"
+               id="downloadReportLink">
+                <span>▤</span> Reports
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="system-indicator"></div>
+            <span id="connectionStatus">Connecting...</span>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content" id="command-center">
+
+        <!-- TOP BAR -->
+        <header class="topbar">
+
+            <div>
+                <p class="breadcrumb">WORKSPACE / OVERVIEW</p>
+                <h1>Command Center</h1>
+            </div>
+
+            <div class="topbar-right">
+
+                <button id="refreshButton"
+                        class="status-badge"
+                        type="button"
+                        onclick="loadDashboard()">
+                    ↻ REFRESH DATA
+                </button>
+
+                <div class="status-badge">
+                    <span class="status-dot"></span>
+                    SYSTEM ONLINE
+                </div>
+
+                <div class="profile">
+                    <div class="profile-avatar">EI</div>
+                    <div>
+                        <strong>Estate Analytics</strong>
+                        <small>Administrator</small>
+                    </div>
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- WELCOME SECTION -->
+        <section class="welcome-section">
+
+            <div>
+                <p class="section-label">
+                    REAL ESTATE ANALYTICS PLATFORM
+                </p>
+
+                <h2>
+                    Understand the market.
+                    <span>Discover opportunities.</span>
+                </h2>
+
+                <p class="welcome-description">
+                    Intelligent property analytics powered by Apache Spark,
+                    RDD processing and machine learning.
+                </p>
+            </div>
+
+            <div class="date-card">
+                <span>PLATFORM</span>
+                <strong>ESTATE INTELLIGENCE</strong>
+                <small>Big Data Analytics System</small>
+            </div>
+
+        </section>
+
+
+        <!-- METRIC CARDS -->
+        <section class="metrics-grid">
+
+            <div class="metric-card">
+                <div class="metric-top">
+                    <span class="metric-icon blue">⌂</span>
+                    <span class="metric-tag">DATASET</span>
+                </div>
+
+                <p>Total Properties</p>
+                <h2 id="totalProperties">Loading...</h2>
+                <small>Records available for analysis</small>
+            </div>
+
+
+            <div class="metric-card">
+                <div class="metric-top">
+                    <span class="metric-icon purple">₹</span>
+                    <span class="metric-tag">MARKET</span>
+                </div>
+
+                <p>Average Property Price</p>
+                <h2 id="averagePrice">Loading...</h2>
+                <small>Average listed property value</small>
+            </div>
+
+
+            <div class="metric-card">
+                <div class="metric-top">
+                    <span class="metric-icon green">⌖</span>
+                    <span class="metric-tag">LOCATION</span>
+                </div>
+
+                <p>Cities Covered</p>
+                <h2 id="totalCities">Loading...</h2>
+                <small>Unique locations in the dataset</small>
+            </div>
+
+
+            <div class="metric-card">
+                <div class="metric-top">
+                    <span class="metric-icon orange">◎</span>
+                    <span class="metric-tag">MACHINE LEARNING</span>
+                </div>
+
+                <p>Property Clusters</p>
+                <h2 id="totalClusters">Loading...</h2>
+                <small>K-Means segmentation groups</small>
+            </div>
+
+        </section>
+
+
+        <!-- CHART SECTION -->
+        <section class="charts-grid">
+
+            <div class="panel large-panel">
+
+                <div class="panel-header">
+                    <div>
+                        <p class="section-label">PRICE INTELLIGENCE</p>
+                        <h3>Average Price by Cluster</h3>
+                    </div>
+
+                    <span class="panel-badge">SPARK K-MEANS</span>
+                </div>
+
+                <div id="priceChart" class="chart-container">
+                    Loading price analysis...
+                </div>
+
+            </div>
+
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <p class="section-label">LOCATION ANALYSIS</p>
+                        <h3>Top 10 Locations</h3>
+                    </div>
+                </div>
+
+                <div id="cityChart" class="chart-container">
+                    Loading city analysis...
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- LOWER SECTION -->
+        <section class="bottom-grid">
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <p class="section-label">MACHINE LEARNING</p>
+                        <h3>Property Segmentation</h3>
+                    </div>
+                </div>
+
+                <div id="clusterChart" class="chart-container">
+                    Loading cluster analysis...
+                </div>
+
+            </div>
+
+
+            <div class="panel activity-panel">
+
+                <div class="panel-header">
+                    <div>
+                        <p class="section-label">PROCESSING STATUS</p>
+                        <h3>Big Data Engine</h3>
+                    </div>
+                </div>
+
+                <div class="engine-item">
+                    <div class="engine-icon">⚡</div>
+                    <div>
+                        <strong>Apache Spark</strong>
+                        <small>Local Spark processing</small>
+                    </div>
+                    <span class="engine-status">READY</span>
+                </div>
+
+                <div class="engine-item">
+                    <div class="engine-icon">▤</div>
+                    <div>
+                        <strong>RDD Engine</strong>
+                        <small>Resilient Distributed Datasets</small>
+                    </div>
+                    <span class="engine-status">READY</span>
+                </div>
+
+                <div class="engine-item">
+                    <div class="engine-icon">◎</div>
+                    <div>
+                        <strong>K-Means</strong>
+                        <small>Property clustering algorithm</small>
+                    </div>
+                    <span class="engine-status">READY</span>
+                </div>
+
+                <div class="engine-note" id="engineMessage">
+                    Connecting to processed property dataset.
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- FOOTER -->
+        <footer class="dashboard-footer">
+            <span>ESTATE INTELLIGENCE © 2026</span>
+            <span>Powered by Apache Spark & Flask</span>
+        </footer>
+
+    </main>
+
+</div>
+
+
+<!-- NOTIFICATION -->
+<div id="navToast" role="status" aria-live="polite"
+     style="display:none; position:fixed; right:24px; bottom:24px; z-index:9999;
+            background:#17243b; color:#e2e8f0; border:1px solid #38bdf8;
+            padding:14px 18px; border-radius:10px; box-shadow:0 8px 30px #0008;">
+</div>
+
+
+<!-- JAVASCRIPT -->
+<script>
+
+// ==========================================
+// CHART CONFIGURATION
+// ==========================================
+
+const chartLayout = {
+
+    paper_bgcolor: "rgba(0,0,0,0)",
+    plot_bgcolor: "rgba(0,0,0,0)",
+
+    font: {
+        color: "#cbd5e1",
+        family: "Arial"
+    },
+
+    margin: {
+        l: 60,
+        r: 25,
+        t: 25,
+        b: 65
+    },
+
+    xaxis: {
+        gridcolor: "rgba(255,255,255,0.06)"
+    },
+
+    yaxis: {
+        gridcolor: "rgba(255,255,255,0.06)"
+    },
+
+    autosize: true
+};
+
+
+const chartConfig = {
+    responsive: true,
+    displayModeBar: false
+};
+
+
+// ==========================================
+// HELPER FUNCTIONS
+// ==========================================
+
+function formatNumber(value) {
+
+    return Number(value).toLocaleString("en-IN");
+
+}
+
+
+function formatPrice(value) {
+
+    value = Number(value);
+
+    if (value >= 10000000) {
+        return "₹" + (value / 10000000).toFixed(2) + " Cr";
+    }
+
+    if (value >= 100000) {
+        return "₹" + (value / 100000).toFixed(2) + " L";
+    }
+
+    return "₹" + value.toLocaleString("en-IN");
+
+}
+
+
+function showChartError(elementId, message) {
+
+    const element = document.getElementById(elementId);
+
+    element.innerHTML = "";
+
+    const errorBox = document.createElement("div");
+
+    errorBox.style.padding = "30px";
+    errorBox.style.color = "#f87171";
+    errorBox.style.textAlign = "center";
+
+    errorBox.textContent = message;
+
+    element.appendChild(errorBox);
+
+}
+
+
+// ==========================================
+// DASHBOARD METRICS
+// ==========================================
+
+async function loadMetrics() {
+
+    const response = await fetch("/api/dashboard");
+
+    if (!response.ok) {
+        throw new Error("Dashboard API failed");
+    }
+
+    const data = await response.json();
+
+    if (!data.success) {
+        throw new Error(data.error || "Dashboard data unavailable");
+    }
+
+    document.getElementById("totalProperties").textContent =
+        formatNumber(data.total_properties);
+
+    document.getElementById("averagePrice").textContent =
+        formatPrice(data.average_price);
+
+    document.getElementById("totalCities").textContent =
+        formatNumber(data.total_cities);
+
+    document.getElementById("totalClusters").textContent =
+        data.total_clusters;
+
+}
+
+
+// ==========================================
+// PRICE CHART
+// ==========================================
+
+async function loadPriceChart() {
+
+    const chartElement = document.getElementById("priceChart");
+
+    try {
+
+        const response = await fetch("/api/cluster-analysis");
+
+        if (!response.ok) {
+            throw new Error("Cluster price data unavailable");
+        }
+
+        const result = await response.json();
+
+        if (!result.success) {
+            throw new Error(result.error || "Cluster data unavailable");
+        }
+
+        const clusters = result.clusters;
+
+        if (!Array.isArray(clusters) || clusters.length === 0) {
+            throw new Error("No cluster data found");
+        }
+
+        chartElement.innerHTML = "";
+
+        await Plotly.newPlot(
+
+            chartElement,
+
+            [{
+                x: clusters.map(item => item.cluster),
+
+                y: clusters.map(item => Number(item.average_price)),
+
+                type: "bar",
+
+                marker: {
+                    color: ["#38bdf8", "#818cf8", "#a78bfa"]
+                },
+
+                hovertemplate:
+                    "%{x}<br>Average Price: ₹%{y:,.0f}<extra></extra>"
+            }],
+
+            {
+                ...chartLayout,
+
+                yaxis: {
+                    ...chartLayout.yaxis,
+                    title: "Average property price (₹)",
+                    tickformat: "~s"
+                }
+            },
+
+            chartConfig
+
+        );
+
+    } catch (error) {
+
+        console.error("Price chart error:", error);
+
+        showChartError(
+            "priceChart",
+            "Unable to load price analysis: " + error.message
+        );
+
+        throw error;
+
+    }
+
+}
+
+
+// ==========================================
+// CITY CHART
+// ==========================================
+
+async function loadCityChart() {
+
+    const chartElement = document.getElementById("cityChart");
+
+    try {
+
+        const response = await fetch("/api/city-analysis");
+
+        if (!response.ok) {
+            throw new Error("City analysis unavailable");
+        }
+
+        const result = await response.json();
+
+        if (!result.success) {
+            throw new Error(result.error || "City data unavailable");
+        }
+
+        const cities = result.cities;
+
+        if (!Array.isArray(cities) || cities.length === 0) {
+            throw new Error("No city data found");
+        }
+
+        const topCities = cities.slice(0, 10);
+
+        chartElement.innerHTML = "";
+
+        await Plotly.newPlot(
+
+            chartElement,
+
+            [{
+                x: topCities.map(item => item.city),
+
+                y: topCities.map(item => Number(item.properties)),
+
+                type: "bar",
+
+                marker: {
+                    color: "#38bdf8"
+                },
+
+                hovertemplate:
+                    "%{x}<br>Properties: %{y:,}<extra></extra>"
+            }],
+
+            {
+                ...chartLayout,
+
+                margin: {
+                    l: 45,
+                    r: 15,
+                    t: 20,
+                    b: 100
+                },
+
+                xaxis: {
+                    ...chartLayout.xaxis,
+                    tickangle: -45
+                },
+
+                yaxis: {
+                    ...chartLayout.yaxis,
+                    title: "Property count"
+                }
+            },
+
+            chartConfig
+
+        );
+
+    } catch (error) {
+
+        console.error("City chart error:", error);
+
+        showChartError(
+            "cityChart",
+            "Unable to load city analysis: " + error.message
+        );
+
+        throw error;
+
+    }
+
+}
+
+
+// ==========================================
+// CLUSTER DISTRIBUTION CHART
+// ==========================================
+
+async function loadClusterChart() {
+
+    const chartElement = document.getElementById("clusterChart");
+
+    try {
+
+        const response = await fetch("/api/cluster-analysis");
+
+        if (!response.ok) {
+            throw new Error("Cluster analysis unavailable");
+        }
+
+        const result = await response.json();
+
+        if (!result.success) {
+            throw new Error(result.error || "Cluster data unavailable");
+        }
+
+        const clusters = result.clusters;
+
+        if (!Array.isArray(clusters) || clusters.length === 0) {
+            throw new Error("No cluster data found");
+        }
+
+        chartElement.innerHTML = "";
+
+        await Plotly.newPlot(
+
+            chartElement,
+
+            [{
+                labels: clusters.map(item => item.cluster),
+
+                values: clusters.map(item => Number(item.properties)),
+
+                type: "pie",
+
+                hole: 0.55,
+
+                textinfo: "label+percent",
+
+                hovertemplate:
+                    "%{label}<br>Properties: %{value:,}<extra></extra>"
+            }],
+
+            {
+                ...chartLayout,
+
+                showlegend: true,
+
+                legend: {
+                    orientation: "h",
+                    x: 0,
+                    y: -0.12
+                }
+            },
+
+            chartConfig
+
+        );
+
+    } catch (error) {
+
+        console.error("Cluster chart error:", error);
+
+        showChartError(
+            "clusterChart",
+            "Unable to load cluster analysis: " + error.message
+        );
+
+        throw error;
+
+    }
+
+}
+
+
+// ==========================================
+// LOAD COMPLETE DASHBOARD
+// ==========================================
+
+async function loadDashboard() {
+
+    const button = document.getElementById("refreshButton");
+
+    const status = document.getElementById("connectionStatus");
+
+    const message = document.getElementById("engineMessage");
+
+    button.disabled = true;
+
+    button.textContent = "LOADING...";
+
+    status.textContent = "Connecting...";
+
+    message.textContent = "Loading dashboard analytics...";
+
+    try {
+
+        if (typeof Plotly === "undefined") {
+            throw new Error("Plotly library could not be loaded");
+        }
+
+        await Promise.all([
+
+            loadMetrics(),
+
+            loadPriceChart(),
+
+            loadCityChart(),
+
+            loadClusterChart()
+
+        ]);
+
+        status.textContent = "Analytics Engine Connected";
+
+        message.textContent =
+            "Dashboard connected successfully to the processed Spark dataset.";
+
+    } catch (error) {
+
+        console.error("Dashboard error:", error);
+
+        status.textContent = "Connection Error";
+
+        message.textContent =
+            "Unable to load data: " + error.message;
+
+    } finally {
+
+        button.disabled = false;
+
+        button.textContent = "↻ REFRESH DATA";
+
+    }
+
+}
+
+
+// ==========================================
+// SIDEBAR NOTIFICATIONS
+// ==========================================
+
+function showNavToast(message) {
+
+    const toast = document.getElementById("navToast");
+
+    toast.textContent = message;
+
+    toast.style.display = "block";
+
+    clearTimeout(window.navToastTimer);
+
+    window.navToastTimer = setTimeout(() => {
+
+        toast.style.display = "none";
+
+    }, 3000);
+
+}
+
+
+// ==========================================
+// COMING SOON FEATURES
+// ==========================================
+
+document.querySelectorAll(".nav-link[data-coming-soon]").forEach(link => {
+
+    link.addEventListener("click", event => {
+
+        event.preventDefault();
+
+        showNavToast(
+            link.dataset.comingSoon + " is not implemented yet."
+        );
+
+    });
+
+});
+
+
+// ==========================================
+// CHART NAVIGATION
+// ==========================================
+
+document.querySelectorAll('.nav-link[href^="#"]').forEach(link => {
+
+    if (link.dataset.comingSoon) return;
+
+    link.addEventListener("click", event => {
+
+        const target = document.getElementById(
+            link.getAttribute("href").slice(1)
+        );
+
+        if (target) {
+
+            event.preventDefault();
+
+            target.scrollIntoView({
+
+                behavior: "smooth",
+
+                block: "center"
+
+            });
+
+        }
+
+    });
+
+});
+
+
+// ==========================================
+// COMPLETE EXCEL REPORT DOWNLOAD
+// ==========================================
+
+document.getElementById("downloadReportLink").addEventListener(
+    "click",
+
+    async function(event) {
+
+        event.preventDefault();
+
+        const reportButton = this;
+
+        reportButton.style.pointerEvents = "none";
+
+        showNavToast("Generating complete Excel report...");
+
+        try {
+
+            // Call Flask Excel report route
+            const response = await fetch("/download-report");
+
+            // Check server response
+            if (!response.ok) {
+
+                let errorMessage = "Unable to generate Excel report.";
+
+                try {
+
+                    const errorData = await response.json();
+
+                    errorMessage = errorData.error || errorMessage;
+
+                } catch (e) {
+                    // Keep default error message
+                }
+
+                throw new Error(errorMessage);
+
+            }
+
+            // Read downloaded Excel file
+            const blob = await response.blob();
+
+            if (blob.size === 0) {
+                throw new Error("The generated report is empty.");
+            }
+
+            // Create temporary download URL
+            const downloadURL = window.URL.createObjectURL(blob);
+
+            // Create download link
+            const downloadLink = document.createElement("a");
+
+            downloadLink.href = downloadURL;
+
+            downloadLink.download =
+                "Estate_Intelligence_Complete_Report.xlsx";
+
+            document.body.appendChild(downloadLink);
+
+            downloadLink.click();
+
+            downloadLink.remove();
+
+            // Release temporary URL
+            setTimeout(() => {
+
+                window.URL.revokeObjectURL(downloadURL);
+
+            }, 2000);
+
+            showNavToast("Complete Excel report downloaded successfully!");
+
+        } catch (error) {
+
+            console.error("Excel report download error:", error);
+
+            showNavToast("Report error: " + error.message);
+
+        } finally {
+
+            reportButton.style.pointerEvents = "auto";
+
+        }
+
+    }
+
+);
+
+
+// ==========================================
+// START DASHBOARD
+// ==========================================
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    loadDashboard();
+
+});
+
+</script>
+
+</body>
+</html>
